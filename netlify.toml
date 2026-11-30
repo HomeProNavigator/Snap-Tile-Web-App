@@ -5,3 +5,9 @@
 [build.environment]
   NODE_VERSION = "22"
   VITE_TEST_UNLOCK = "true"
+
+[[redirects]]
+  from = "/api/diagnostics"
+  to = "/.netlify/functions/diagnostics"
+  status = 200
+  force = true

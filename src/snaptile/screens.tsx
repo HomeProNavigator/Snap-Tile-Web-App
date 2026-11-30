@@ -10,6 +10,7 @@ import { zoneFor } from "./zones";
 import { orbitLock } from "./orbit";
 import { PUZZLES, guideLabel } from "./puzzles";
 import { useSnap } from "./store";
+import { watchDiagnostics } from "./diagnostics";
 import { currentNative, isNativeApp, manageSubscription, storePrices } from "./native";
 import { LEGAL_UPDATED, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from "./legal";
 import { TEST_UNLOCK } from "./test-mode";
@@ -767,13 +768,17 @@ function PrivacyPolicy() {
         <h2>What stays on your device</h2>
         <p>The app can store a first name, puzzle progress, badges, the sound setting, and saved builds. You do not have to enter a name. This information stays on the device. Buildlings does not receive it, does not sell it, and does not use it for advertising.</p>
         <h2>What we do not collect</h2>
-        <p>Buildlings does not collect location, contacts, photos, advertising identifiers, or analytics. There is no account server and there are no ads.</p>
+        <p>Buildlings does not collect location, contacts, photos, or advertising identifiers. There is no account and there are no ads. The name, puzzles, and saved builds stay on this device.</p>
+        <h2>If the game fails</h2>
+        <p>
+          When the game hits an error, or a purchase does not finish, it sends the app version, the screen you were on, and a short error text to Buildlings so the problem can be fixed. It does not send your name, your builds, or an identifier for this device. The same error is sent at most once a day from this device. It is not used for advertising. Questions: {SUPPORT_EMAIL}.
+        </p>
         <h2>Payments</h2>
         <p>Subscriptions are processed by Apple. Apple receives the payment details. Buildlings does not receive your card number or your Apple ID password.</p>
         <h2>Children</h2>
-        <p>The game can be played by children with a parent. A name, if one is typed in, never leaves the device. We do not send personal information about a child to Buildlings, because the app does not send that information to us at all.</p>
+        <p>The game can be played by children with a parent. A name, if one is typed in, never leaves the device. An error report does not include that name.</p>
         <h2>How to delete it</h2>
-        <p>Open Account and tap Erase this device. That removes the name, progress, and saved builds from that device. Uninstalling the app removes them too. There is no server copy to delete.</p>
+        <p>Open Account and tap Erase this device. That removes the name, progress, and saved builds from that device. Uninstalling the app removes them too. An error report does not include the name or the builds. To ask about a report, email {SUPPORT_EMAIL}.</p>
         <h2>Your rights</h2>
         <p>If you are in the European Economic Area or the United Kingdom, you can ask for access, correction, or deletion of personal data a company holds about you. Buildlings does not hold a copy. You erase the device yourself. Questions: {SUPPORT_EMAIL}.</p>
         <p>
@@ -976,6 +981,9 @@ function Account() {
       ) : (
         <p>Saved builds show up here.</p>
       )}
+      <div className="snap-legal-note">
+        <p>If the game hits an error, Buildlings receives the version, the screen, and the error text. Your name is not included.</p>
+      </div>
       <button className="snap-text" onClick={signOut}>
         Sign out
       </button>
@@ -998,6 +1006,10 @@ export function SnapApp() {
   const popped = fresh[0] && !win ? BADGES.find((badge) => badge.id === fresh[0]) : undefined;
   useEffect(() => {
     hydrate();
+    watchDiagnostics({
+      screen: () => useSnap.getState().view,
+      name: () => useSnap.getState().name,
+    });
     void currentNative().then((tier) => {
       if (tier) applyNativeTier(tier);
     });

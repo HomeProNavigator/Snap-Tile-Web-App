@@ -7,6 +7,7 @@ import { PUZZLES } from "./puzzles";
 import { normalizePiece, occupancyKey, pieceKey, pieceLimit, puzzleCap, sameKind, samePiece, type Cutout, type Piece, type Shape, type Tier, type TileColor, type TileKind, type Turn } from "./tiles";
 import type { Facing } from "./space";
 import { isNativeApp, purchaseNative, restoreNative } from "./native";
+import { reportDiagnostic } from "./diagnostics";
 import { TEST_UNLOCK } from "./test-mode";
 
 const KEY = "snaptile-v1";
@@ -252,6 +253,7 @@ export const useSnap = create<State>((set, get) => ({
         .catch((error: unknown) => {
           const message = error instanceof Error ? error.message : String(error ?? "");
           if (message.toLowerCase().includes("cancel")) return;
+          reportDiagnostic({ kind: "purchase", message, screen: "paywall" });
           set({ notice: "The App Store did not finish that purchase." });
         });
       return;
@@ -270,7 +272,11 @@ export const useSnap = create<State>((set, get) => ({
           set({ tier: restored, purchased: restored, notice: "Plan restored on this device." });
           persist({ ...pick(get()), tier: restored, purchased: restored });
         })
-        .catch(() => set({ notice: "The App Store did not finish restoring." }));
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : "Restore did not finish";
+          reportDiagnostic({ kind: "purchase", message, screen: "paywall" });
+          set({ notice: "The App Store did not finish restoring." });
+        });
       return;
     }
     const purchased = get().purchased;

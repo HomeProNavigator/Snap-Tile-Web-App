@@ -19,7 +19,7 @@
     "preview": "node scripts/with-app-env.mjs vite preview",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/auth/gate-identity.test.ts src/snaptile/place-target.test.ts",
+    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/auth/gate-identity.test.ts src/snaptile/place-target.test.ts src/snaptile/diagnostics.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
@@ -32,6 +32,7 @@
     "@fontsource/fraunces": "^5.3.0",
     "@fontsource/nunito": "^5.3.0",
     "@hookform/resolvers": "^5.7.0",
+    "@netlify/blobs": "^10.7.13",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-avatar": "^1.1.11",
