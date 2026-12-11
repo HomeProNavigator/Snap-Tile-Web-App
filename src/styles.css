@@ -494,7 +494,7 @@
   -webkit-touch-callout: none;
 }
 
-.snap-stage > div:not(.snap-goal) {
+.snap-stage > div:not(.snap-goal):not(.snap-coach) {
   position: absolute !important;
   inset: 0 !important;
   width: auto !important;
@@ -908,6 +908,9 @@
 
 .snap-kinds .snap-chip {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-height: 104px;
   min-width: 0;
   width: auto;
@@ -924,6 +927,93 @@
   height: 18px;
   right: 8px;
   top: 8px;
+}
+
+.snap-chip-label {
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.snap-lock-word {
+  position: absolute;
+  bottom: 4px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-fg);
+  background: var(--color-surface);
+  border-radius: 999px;
+  padding: 0 5px;
+}
+
+.snap-swatch.is-locked::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 46%;
+  height: 3px;
+  background: var(--color-fg);
+  transform: rotate(-35deg);
+  pointer-events: none;
+}
+
+.snap-coach {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 48px 12px 14px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: 0 12px 28px rgb(44 38 68 / 18%);
+  pointer-events: auto;
+}
+
+.snap-coach p {
+  margin: 0;
+}
+
+.snap-coach-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.snap-coach-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+@supports (font: -apple-system-body) {
+  .snap-top h1,
+  .snap-coach-title,
+  .snap-doc h1 {
+    font: -apple-system-title2;
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+
+  .snap-plan strong,
+  .snap-chip-label,
+  .snap-choice strong {
+    font: -apple-system-body;
+    font-family: var(--font-sans);
+    font-weight: 800;
+  }
 }
 
 .snap-picks {
@@ -1024,7 +1114,7 @@
   }
 
   .snap-kinds .snap-chip {
-    min-height: 68px;
+    min-height: 76px;
   }
 
   .snap-kinds .snap-chip svg {
@@ -1037,9 +1127,9 @@
   }
 
   .snap-swatch {
-    width: 56px;
-    height: 56px;
-    min-height: 56px;
+    width: 64px;
+    height: 64px;
+    min-height: 64px;
   }
 
   .snap-done {
@@ -1058,8 +1148,8 @@
   }
 
   .snap-pick {
-    min-width: 72px;
-    min-height: 72px;
+    min-width: 76px;
+    min-height: 76px;
   }
 
   .snap-picks {

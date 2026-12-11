@@ -2,8 +2,15 @@ import Capacitor
 import StoreKit
 
 enum SnapTier: String {
-    case free, builder, master, yearly
+    case free, builder, master, yearly, lifetime
 }
+
+private let productIds = [
+    "com.buildlings.builder",
+    "com.buildlings.master",
+    "com.buildlings.yearly",
+    "com.buildlings.lifetime",
+]
 
 @objc(SnapBillingPlugin)
 public class SnapBillingPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -17,6 +24,8 @@ public class SnapBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise),
     ]
 
+    private var updates: Task<Void, Never>?
+
     public override func load() {
         bridge?.webView?.customUserAgent = "SnapTile-iOS"
         let js = """
@@ -27,10 +36,20 @@ public class SnapBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         };
         """
         bridge?.eval(js: js)
+        updates = Task { [weak self] in
+            for await result in Transaction.updates {
+                guard let self else { continue }
+                guard let transaction = try? Self.check(result) else { continue }
+                await transaction.finish()
+                if let tier = try? await Self.bestTier() {
+                    self.notifyListeners("tier", data: ["tier": tier.rawValue])
+                }
+            }
+        }
     }
 
     @objc func prices(_ call: CAPPluginCall) {
-        let ids = ["com.buildlings.builder", "com.buildlings.master", "com.buildlings.yearly"]
+        let ids = productIds
         Task {
             do {
                 let products = try await Product.products(for: ids)
@@ -81,7 +100,10 @@ public class SnapBillingPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.resolve(["tier": tier.rawValue])
                 case .userCancelled:
                     call.reject("cancelled")
-                default:
+                case .pending:
+                    let tier = try await Self.bestTier()
+                    call.resolve(["tier": tier.rawValue, "pending": true])
+                @unknown default:
                     call.reject("Purchase pending")
                 }
             } catch {
@@ -130,6 +152,7 @@ public class SnapBillingPlugin: CAPPlugin, CAPBridgedPlugin {
                 owned.insert(transaction.productID)
             }
         }
+        if owned.contains("com.buildlings.lifetime") { return .lifetime }
         if owned.contains("com.buildlings.yearly") { return .yearly }
         if owned.contains("com.buildlings.master") { return .master }
         if owned.contains("com.buildlings.builder") { return .builder }

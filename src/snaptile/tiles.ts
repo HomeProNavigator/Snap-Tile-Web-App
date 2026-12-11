@@ -3,7 +3,7 @@ import { TEST_UNLOCK } from "./test-mode";
 export type Shape = "square" | "triangle" | "right" | "wheel";
 export type Cutout = "none" | "window" | "door" | "arch";
 export type TileColor = "coral" | "gold" | "mint" | "sky" | "lilac" | "blush";
-export type Tier = "free" | "builder" | "master" | "yearly";
+export type Tier = "free" | "builder" | "master" | "yearly" | "lifetime";
 export type Difficulty = "easy" | "moderate" | "advanced" | "expert";
 export type Plane = "floor" | "wallx" | "wallz" | "roofx" | "roofz";
 export type Turn = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -75,7 +75,12 @@ export function tierName(tier: Tier): string {
   if (tier === "free") return "Free";
   if (tier === "builder") return "Builder";
   if (tier === "master") return "Master Builder";
+  if (tier === "lifetime") return "Unlock All";
   return "Unlimited Yearly";
+}
+
+export function isTier(value: unknown): value is Tier {
+  return value === "free" || value === "builder" || value === "master" || value === "yearly" || value === "lifetime";
 }
 
 export function normalizePiece(raw: Partial<Piece> & Pick<Piece, "shape" | "color" | "x" | "z">): Piece {

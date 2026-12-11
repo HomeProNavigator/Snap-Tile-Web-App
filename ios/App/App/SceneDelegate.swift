@@ -12,6 +12,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.makeKeyAndVisible()
         DispatchQueue.main.async {
             guard let webView = (self.window?.rootViewController as? CAPBridgeViewController)?.webView else { return }
+            webView.scrollView.isScrollEnabled = false
             webView.scrollView.bounces = false
             webView.allowsLinkPreview = false
             webView.customUserAgent = "SnapTile-iOS"

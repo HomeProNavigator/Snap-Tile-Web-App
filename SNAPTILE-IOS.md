@@ -13,11 +13,12 @@ This file is the source you take to a Mac. An iPhone app cannot be compiled on t
 | Onboarding, Home, Free Build, Puzzles, Play, Celebration, Badges, Account, Plans | Same screens, same order |
 | Squares and triangles, flat / wall / roof, one tap places one tile | Same 3D canvas |
 | 100 puzzles, easy through expert, guide spots fade on harder puzzles | Same puzzle list |
-| Free: 10 tiles, puzzles 1–10 | Same caps |
+| Free: 30 tiles, puzzles 1–10 | Same caps |
 | Builder $7.99/month: 50 tiles, puzzles 1–50 | Same caps, charged by Apple every month |
 | Master Builder $10.99/month: 150 tiles, all 100 puzzles | Same caps, charged by Apple every month |
 | Unlimited Yearly $49.99: 150 tiles and all 100 puzzles for a year | Auto-renewing subscription |
-| Account and Plans open directly | Same screens. No math question. |
+| Unlock All $59.99: 150 tiles and all 100 puzzles | One-time purchase, does not renew. Family Sharing on |
+| Account and Plans open directly | Same screens. There is no math question and no Erase this device button. |
 | Saves in `snaptile-v1` on the device | Same key, kept in the app sandbox |
 | No ads, no chat, no account server | Still none. Do not add any |
 
@@ -32,6 +33,7 @@ Create these in App Store Connect and in the StoreKit file below. The ids must m
 | Builder | `com.buildlings.builder` | Auto-renewable, 1 month | $7.99 |
 | Master Builder | `com.buildlings.master` | Auto-renewable, 1 month | $10.99 |
 | Unlimited Yearly | `com.buildlings.yearly` | Auto-renewable, 1 year | $49.99 |
+| Unlock All | `com.buildlings.lifetime` | Non-consumable | $59.99 |
 
 Free is not a product. If more than one plan is active, the app keeps the highest one. Yearly and Master both unlock 150 tiles and all 100 puzzles. When the month or year ends and nothing else is active, the app returns to Free.
 
@@ -207,7 +209,7 @@ On launch, after `hydrate()`, if `isNativeApp()` then call `currentNative()` and
 
 ### Plans screen
 
-The Plans screen shows the App Store price, the renewal terms, Restore, Manage or cancel, and links to the Privacy Policy and the Terms of Use. Those pages are also in `public/legal/` for the public website. Do not turn on Made for Kids. The Xcode target is iPhone and iPad. iPhone stays portrait. iPad can turn. Take screenshots of both.
+The Plans screen shows the App Store price, the renewal terms, Restore, Manage or cancel, and links to the Privacy Policy and the Terms of Use. Those pages are also in `public/legal/` for the public website. Do not turn on Made for Kids. The Xcode target is iPhone and iPad. Both stay portrait. The status bar uses dark text on the cream page. Progress can sync through the player's iCloud key-value store (`App.entitlements`). Take screenshots of both sizes.
 
 ---
 
@@ -475,7 +477,7 @@ Use this in Xcode (Editor, StoreKit, Create Configuration File, then replace the
           "adHocOffers": [],
           "codeOffers": [],
           "displayPrice": "7.99",
-          "familyShareable": false,
+          "familyShareable": true,
           "groupNumber": 1,
           "internalID": "1",
           "introductoryOffer": null,
@@ -492,7 +494,7 @@ Use this in Xcode (Editor, StoreKit, Create Configuration File, then replace the
           "adHocOffers": [],
           "codeOffers": [],
           "displayPrice": "10.99",
-          "familyShareable": false,
+          "familyShareable": true,
           "groupNumber": 2,
           "internalID": "2",
           "introductoryOffer": null,
@@ -509,7 +511,7 @@ Use this in Xcode (Editor, StoreKit, Create Configuration File, then replace the
           "adHocOffers": [],
           "codeOffers": [],
           "displayPrice": "49.99",
-          "familyShareable": false,
+          "familyShareable": true,
           "groupNumber": 3,
           "internalID": "4",
           "introductoryOffer": null,
@@ -565,7 +567,7 @@ Answer the questionnaire like this:
 
 - Age rating 4+. No violence, no contests, no unrestricted web.
 - Contains no ads.
-- Data collection: Data Not Collected.
+- Data collection: Diagnostics (app version, screen name, and error text). Not linked to identity. Not used for tracking. Name, puzzles, and builds stay on the device and may sync only through the player's iCloud.
 - Privacy policy URL: a page that says the first name and the builds stay on the device, and that Apple processes payments.
 - In-app purchases: the three products above. Paid apps and outside card forms are not allowed for these unlocks.
 - Review notes: "There is no account login. Purchases use StoreKit. The game is playable offline after install. This app is not in the Kids category."
@@ -583,12 +585,12 @@ A rejected build is usually one of these: a link that leaves the app, a purchase
 On a phone, next to the website:
 
 - Onboarding asks for a first name and lands on Home.
-- Free Build places one tile per tap, in the orientation that was picked, up to 10 tiles.
+- Free Build places one tile per tap, in the orientation that was picked, up to 30 tiles.
 - The camera button hides the ghost tiles. Undo removes the last tile.
 - Puzzle 1 shows every spot. A late expert puzzle shows about one spot in ten.
 - The small model in the corner matches the puzzle name.
 - Finishing a puzzle plays the win sound and offers the next puzzle.
-- Plans are behind the multiplication question.
+- Plans open from Account. There is no multiplication question. Free is not a purchase button. Unlock All is a one-time product. Family Sharing is on for every paid product.
 - Buying Builder in the sandbox unlocks puzzles 11–50 and 50 tiles, and Restore brings it back after reinstall.
 - Airplane mode still opens a saved build.
 - Nothing in the app opens Safari.
