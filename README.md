@@ -28,5 +28,6 @@ Apple purchases use these product ids:
 - `com.buildlings.builder`
 - `com.buildlings.master`
 - `com.buildlings.yearly`
+- `com.buildlings.lifetime`
 
 Create them in App Store Connect before a purchase can succeed. The rest of the game runs without them.

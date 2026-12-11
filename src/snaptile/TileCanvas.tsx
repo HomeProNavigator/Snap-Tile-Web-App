@@ -1,5 +1,6 @@
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { resumeAudio, suspendAudio } from "./audio";
 import { deleteCue, setDeleteAnchor } from "./delete-anchor";
 import * as THREE from "three";
 import { clock } from "./finale-clock";
@@ -823,8 +824,19 @@ function Scene({ yaw, pitch, quiet }: { yaw: number; pitch: number; quiet?: bool
 }
 
 export function TileCanvas({ yaw, pitch, preview, quiet, zoom = 1 }: { yaw: number; pitch: number; preview?: Piece[]; quiet?: boolean; zoom?: number }) {
+  const [loop, setLoop] = useState<"always" | "never">(typeof document !== "undefined" && document.hidden ? "never" : "always");
+  useEffect(() => {
+    const onVis = () => {
+      const hidden = document.hidden;
+      setLoop(hidden ? "never" : "always");
+      if (hidden) suspendAudio();
+      else resumeAudio();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
   return (
-    <Canvas camera={{ position: [4.2, 3.2, 4.2], fov: 32, near: 0.1, far: 80 }} dpr={[1, 1.6]} gl={{ antialias: true, alpha: true }}>
+    <Canvas frameloop={loop} camera={{ position: [4.2, 3.2, 4.2], fov: 32, near: 0.1, far: 80 }} dpr={[1, 1.6]} gl={{ antialias: true, alpha: true }}>
       <ClearColor />
       <ambientLight intensity={0.85} />
       <hemisphereLight args={["#fff4ea", "#c9d4f5", 0.55]} />

@@ -18,7 +18,7 @@ if (!existsSync(path.join(root, "ios"))) {
 
 run("npx", ["cap", "sync", "ios"]);
 mkdirSync(iosApp, { recursive: true });
-for (const file of ["SnapBillingPlugin.swift", "PrivacyInfo.xcprivacy"]) {
+for (const file of ["SnapBillingPlugin.swift", "SnapCloudPlugin.swift", "PrivacyInfo.xcprivacy", "App.entitlements"]) {
   cpSync(path.join(root, "ios-native", file), path.join(iosApp, file));
 }
 cpSync(path.join(root, "ios-native", "SnapTile.storekit"), path.join(root, "ios", "App", "SnapTile.storekit"));
@@ -27,6 +27,8 @@ const configPath = path.join(iosApp, "capacitor.config.json");
 const capConfig = JSON.parse(readFileSync(configPath, "utf8"));
 const classes = new Set(capConfig.packageClassList ?? []);
 classes.add("SnapBillingPlugin");
+classes.add("SnapCloudPlugin");
+classes.add("StatusBarPlugin");
 capConfig.packageClassList = [...classes];
 writeFileSync(configPath, `${JSON.stringify(capConfig, null, "\t")}\n`);
 console.log("Open it on a Mac with: npm run ios:open");

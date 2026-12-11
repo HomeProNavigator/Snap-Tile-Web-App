@@ -14,6 +14,13 @@ const config: CapacitorConfig = {
     contentInset: "never",
     backgroundColor: "#f4efe6",
     allowsLinkPreview: false,
+    scrollEnabled: false,
+  },
+  plugins: {
+    StatusBar: {
+      style: "LIGHT",
+      backgroundColor: "#f4efe6",
+    },
   },
   server: live
     ? { url: live, cleartext: true }

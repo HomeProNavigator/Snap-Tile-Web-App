@@ -11,7 +11,9 @@ import { orbitLock } from "./orbit";
 import { PUZZLES, guideLabel } from "./puzzles";
 import { useSnap } from "./store";
 import { watchDiagnostics } from "./diagnostics";
-import { currentNative, isNativeApp, manageSubscription, storePrices } from "./native";
+import { FreeCoach } from "./coach";
+import { loadCloud, watchCloud } from "./cloud";
+import { currentNative, isNativeApp, manageSubscription, prepareStatusBar, storePrices, watchNativeTier } from "./native";
 import { LEGAL_UPDATED, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from "./legal";
 import { TEST_UNLOCK } from "./test-mode";
 import { TILE_COLORS, TILE_HEX, kindKey, pieceLimit, pieceLimitLabel, pieceLocked, puzzleCap, tierName, type Piece, type Tier } from "./tiles";
@@ -375,6 +377,7 @@ function BuildChrome({ mode }: { mode: "free" | "play" }) {
           if (drag.current) drag.current.active = false;
         }}
       >
+        {mode === "free" && !live ? <FreeCoach /> : null}
         {finale.show.castle ? <img className="finale-castle" src={`${import.meta.env.BASE_URL}map/landmark-castle.webp`} alt="" /> : null}
         {finale.show.stage ? <div className="finale-rays" /> : null}
         {mounted ? (
@@ -492,6 +495,7 @@ function BuildChrome({ mode }: { mode: "free" | "play" }) {
                 >
                   <TileGlyph kind={cutout === "none" ? (facing === "flat" ? "flat" : facing === "roof" ? "roof" : shape === "triangle" ? "triangle" : "wall") : cutout} />
                   {pieceLocked(tier, cutout, "coral") ? <Lock /> : null}
+                  <span className="snap-chip-label">{label}</span>
                 </button>
               );
             })}
@@ -503,7 +507,7 @@ function BuildChrome({ mode }: { mode: "free" | "play" }) {
                 <button
                   key={color.id}
                   aria-label={locked ? `${color.label} locked` : color.label}
-                  className={trayColor === color.id ? "snap-swatch is-on" : "snap-swatch"}
+                  className={trayColor === color.id ? "snap-swatch is-on" : locked ? "snap-swatch is-locked" : "snap-swatch"}
                   data-color={color.id}
                   onClick={() => {
                     if (locked) {
@@ -514,6 +518,7 @@ function BuildChrome({ mode }: { mode: "free" | "play" }) {
                   }}
                 >
                   {locked ? <Lock /> : null}
+                  {locked ? <span className="snap-lock-word">Locked</span> : null}
                 </button>
               );
             })}
@@ -567,6 +572,7 @@ function PuzzleTray({ puzzlePieces }: { puzzlePieces: Piece[] }) {
             key={key}
             className={held && kindKey(held) === key ? "snap-pick is-on" : "snap-pick"}
             disabled={left <= 0}
+            aria-label={`${piece.color} ${piece.shape}${piece.cutout === "none" ? "" : ` ${piece.cutout}`}, ${left} left`}
             onClick={() => setHeld({ shape: piece.shape, color: piece.color, cutout: piece.cutout })}
           >
             <span
@@ -679,7 +685,21 @@ const PLANS: { id: Tier; title: string; price: string; detail: string }[] = [
   { id: "builder", title: "Builder", price: "$7.99/month", detail: "50 tiles and 50 puzzles." },
   { id: "master", title: "Master Builder", price: "$10.99/month", detail: "150 tiles and all 100 puzzles." },
   { id: "yearly", title: "Unlimited Yearly", price: "$49.99/year", detail: "150 tiles and all 100 puzzles for a year." },
+  { id: "lifetime", title: "Unlock All", price: "$59.99", detail: "150 tiles and all 100 puzzles. Pay once." },
 ];
+
+function priceSuffix(id: Tier): string {
+  if (id === "yearly") return "/year";
+  if (id === "builder" || id === "master") return "/month";
+  return "";
+}
+
+function shownPrice(id: Tier, fallback: string, live: string | undefined, native: boolean, loaded: boolean): string {
+  if (id === "free") return fallback;
+  if (live) return `${live}${priceSuffix(id)}`;
+  if (native) return loaded ? "App Store price" : "Loading App Store price";
+  return fallback;
+}
 
 function Paywall() {
   const go = useSnap((s) => s.go);
@@ -706,30 +726,33 @@ function Paywall() {
         </div>
       </header>
       {PLANS.map((plan) => {
-        const live = plan.id === "free" ? plan.price : prices?.[plan.id];
-        const price =
-          plan.id === "free"
-            ? plan.price
-            : live
-              ? `${live}${plan.id === "yearly" ? "/year" : "/month"}`
-              : isNativeApp()
-                ? prices
-                  ? "App Store price"
-                  : "Loading App Store price"
-                : plan.price;
-        return (
-          <button key={plan.id} className="snap-plan" onClick={() => choosePlan(plan.id)}>
-            <strong>
+        const price = shownPrice(plan.id, plan.price, prices?.[plan.id], isNativeApp(), prices !== null);
+        const current = tier === plan.id;
+        const body = (
+          <>
+            <strong className="snap-dynamic">
               {plan.title} · {price}
             </strong>
             <span>{plan.detail}</span>
-            {tier === plan.id ? <span className="snap-plan-status">On this device</span> : null}
+            {current ? <span className="snap-plan-status">On this device</span> : null}
+          </>
+        );
+        if (isNativeApp() && plan.id === "free") {
+          return (
+            <div key={plan.id} className="snap-plan" aria-current={current ? "true" : undefined}>
+              {body}
+            </div>
+          );
+        }
+        return (
+          <button key={plan.id} className="snap-plan" aria-current={current ? "true" : undefined} onClick={() => choosePlan(plan.id)}>
+            {body}
           </button>
         );
       })}
       <div className="snap-legal-note">
-        <p>A paid plan renews until you cancel. Builder and Master Builder renew every month. Unlimited Yearly renews every year. You get the tiles and puzzles named on that plan for each period.</p>
-        <p>Payment is charged to your Apple ID when you confirm. The plan renews for the same price and length unless you cancel at least 24 hours before the period ends. Apple charges the renewal within 24 hours before the period ends. You can manage or cancel in your Apple ID subscriptions. Deleting the app does not cancel the plan.</p>
+        <p>Builder and Master Builder renew every month. Unlimited Yearly renews every year. Unlock All is a single payment and does not renew. Family Sharing can include these plans. You get the tiles and puzzles named on the plan you have.</p>
+        <p>Payment is charged to your Apple ID when you confirm. A subscription renews for the same price and length unless you cancel at least 24 hours before the period ends. Apple charges the renewal within 24 hours before the period ends. You can manage or cancel in your Apple ID subscriptions. Deleting the app does not cancel a subscription.</p>
       </div>
       <button className="snap-text" onClick={restorePlan}>
         Restore plan
@@ -766,7 +789,7 @@ function PrivacyPolicy() {
       <div className="snap-doc-body">
         <p>Buildlings is a puzzle and building game from Buildlings, Henderson, Nevada, United States. This policy explains what happens to information when you use the iPhone app.</p>
         <h2>What stays on your device</h2>
-        <p>The app can store a first name, puzzle progress, badges, the sound setting, and saved builds. You do not have to enter a name. This information stays on the device. Buildlings does not receive it, does not sell it, and does not use it for advertising.</p>
+        <p>The app can store a first name, puzzle progress, badges, the sound setting, and saved builds. You do not have to enter a name. This information stays on the device. On iPhone it can also sync through your own iCloud account so a new phone can restore it. Buildlings does not receive it, does not sell it, and does not use it for advertising.</p>
         <h2>What we do not collect</h2>
         <p>Buildlings does not collect location, contacts, photos, or advertising identifiers. There is no account and there are no ads. The name, puzzles, and saved builds stay on this device.</p>
         <h2>If the game fails</h2>
@@ -778,14 +801,16 @@ function PrivacyPolicy() {
         <h2>Children</h2>
         <p>The game can be played by children with a parent. A name, if one is typed in, never leaves the device. An error report does not include that name.</p>
         <h2>How to delete it</h2>
-        <p>Open Account and tap Erase this device. That removes the name, progress, and saved builds from that device. Uninstalling the app removes them too. An error report does not include the name or the builds. To ask about a report, email {SUPPORT_EMAIL}.</p>
+        <p>Uninstalling the app removes the name, progress, and saved builds from that device. An error report does not include the name or the builds. To ask about a report, email {SUPPORT_EMAIL}.</p>
         <h2>Your rights</h2>
-        <p>If you are in the European Economic Area or the United Kingdom, you can ask for access, correction, or deletion of personal data a company holds about you. Buildlings does not hold a copy. You erase the device yourself. Questions: {SUPPORT_EMAIL}.</p>
-        <p>
-          <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
-            Open this policy on the web
-          </a>
-        </p>
+        <p>If you are in the European Economic Area or the United Kingdom, you can ask for access, correction, or deletion of personal data a company holds about you. Buildlings does not hold a copy. Uninstalling the app removes what is on the device. Questions: {SUPPORT_EMAIL}.</p>
+        {isNativeApp() ? null : (
+          <p>
+            <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
+              Open this policy on the web
+            </a>
+          </p>
+        )}
       </div>
     </section>
   );
@@ -810,17 +835,19 @@ function TermsOfUse() {
         <h2>The license</h2>
         <p>You receive a personal, non-transferable license to use Buildlings on Apple devices you own or control. You may not copy, sell, or reverse engineer the app except where the law allows it.</p>
         <h2>Plans</h2>
-        <p>Free includes 30 tiles and puzzles 1 through 10. Builder renews every month and includes 50 tiles and puzzles 1 through 50. Master Builder renews every month and includes 150 tiles and all 100 puzzles. Unlimited Yearly renews every year and includes 150 tiles and all 100 puzzles. The price on the Plans screen is the price Apple charges in your currency.</p>
-        <p>Payment is charged to your Apple ID when you confirm. A paid plan renews for the same length and price unless you cancel at least 24 hours before the period ends. Apple charges the renewal within 24 hours before the period ends. Manage or cancel in your Apple ID subscriptions. Deleting the app does not cancel a plan. The paid plans are one group, so only one can be active. When a plan ends, the app returns to Free. Refunds are handled by Apple.</p>
+        <p>Free includes 30 tiles and puzzles 1 through 10. Builder renews every month and includes 50 tiles and puzzles 1 through 50. Master Builder renews every month and includes 150 tiles and all 100 puzzles. Unlimited Yearly renews every year and includes 150 tiles and all 100 puzzles. Unlock All is a one-time purchase with 150 tiles and all 100 puzzles, and it does not renew. The price on the Plans screen is the price Apple charges in your currency.</p>
+        <p>Payment is charged to your Apple ID when you confirm. A subscription renews for the same length and price unless you cancel at least 24 hours before the period ends. Apple charges the renewal within 24 hours before the period ends. Manage or cancel in your Apple ID subscriptions. Deleting the app does not cancel a subscription. Unlock All does not renew. The subscriptions are one group, so only one subscription can be active. Unlock All stays on if you also have a subscription. When a subscription ends and Unlock All is not owned, the app returns to Free. Refunds are handled by Apple. Family Sharing can include these plans.</p>
         <h2>Support</h2>
         <p>Buildlings, not Apple, is responsible for the app, for support, and for product claims. The app is provided as is. If it fails an applicable warranty, you may ask Apple for a refund of the app price. Apple has no other warranty duty for the app.</p>
         <h2>Apple</h2>
         <p>Apple and Apple's subsidiaries are third-party beneficiaries of these terms and may enforce them. Questions: {SUPPORT_EMAIL}. These terms follow the laws of the State of Nevada, except where the law where you live says otherwise.</p>
-        <p>
-          <a href={TERMS_URL} target="_blank" rel="noreferrer">
-            Open these terms on the web
-          </a>
-        </p>
+        {isNativeApp() ? null : (
+          <p>
+            <a href={TERMS_URL} target="_blank" rel="noreferrer">
+              Open these terms on the web
+            </a>
+          </p>
+        )}
       </div>
     </section>
   );
@@ -843,7 +870,7 @@ function UpgradeOffer() {
       <div className="snap-offer-plans">
         {PLANS.filter((plan) => plan.id !== "free").map((plan) => {
           const live = prices?.[plan.id];
-          const price = live ? `${live}${plan.id === "yearly" ? "/year" : "/month"}` : plan.price;
+          const price = shownPrice(plan.id, plan.price, live, isNativeApp(), prices !== null);
           return (
             <p key={plan.id}>
               <strong>
@@ -880,10 +907,7 @@ function PadlockCard() {
     void storePrices().then(setPrices);
   }, [lock]);
   if (!lock) return null;
-  const priceOf = (id: Tier, fallback: string) => {
-    const live = prices?.[id];
-    return live ? `${live}${id === "yearly" ? "/year" : "/month"}` : fallback;
-  };
+  const priceOf = (id: Tier, fallback: string) => shownPrice(id, fallback, prices?.[id], isNativeApp(), prices !== null);
   return (
     <div className="snap-pop snap-lock" role="dialog" aria-label="Locked">
       <div className="snap-lock-card">
@@ -930,7 +954,6 @@ function Account() {
   const loadBuild = useSnap((s) => s.loadBuild);
   const deleteBuild = useSnap((s) => s.deleteBuild);
   const signOut = useSnap((s) => s.signOut);
-  const resetDevice = useSnap((s) => s.resetDevice);
   const notice = useSnap((s) => s.notice);
   return (
     <section className="snap-screen">
@@ -987,9 +1010,6 @@ function Account() {
       <button className="snap-text" onClick={signOut}>
         Sign out
       </button>
-      <button className="snap-text snap-danger" onClick={resetDevice}>
-        Erase this device
-      </button>
     </section>
   );
 }
@@ -997,6 +1017,7 @@ function Account() {
 export function SnapApp() {
   const hydrate = useSnap((s) => s.hydrate);
   const applyNativeTier = useSnap((s) => s.applyNativeTier);
+  const applyCloud = useSnap((s) => s.applyCloud);
   const ready = useSnap((s) => s.ready);
   const view = useSnap((s) => s.view);
   const offer = useSnap((s) => s.offer);
@@ -1010,10 +1031,16 @@ export function SnapApp() {
       screen: () => useSnap.getState().view,
       name: () => useSnap.getState().name,
     });
-    void currentNative().then((tier) => {
+    void (async () => {
+      const json = await loadCloud();
+      if (json) applyCloud(json);
+      const tier = await currentNative();
       if (tier) applyNativeTier(tier);
-    });
-  }, [hydrate, applyNativeTier]);
+    })();
+    watchNativeTier((tier) => applyNativeTier(tier));
+    watchCloud((json) => applyCloud(json));
+    void prepareStatusBar();
+  }, [hydrate, applyNativeTier, applyCloud]);
   if (!ready) return <main className="snap-app" />;
   return (
     <main className="snap-app">

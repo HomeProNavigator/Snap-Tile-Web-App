@@ -14,6 +14,8 @@
 	},
 	"packageClassList": [
 		"HapticsPlugin",
-		"SnapBillingPlugin"
+		"SnapBillingPlugin",
+		"SnapCloudPlugin",
+		"StatusBarPlugin"
 	]
 }

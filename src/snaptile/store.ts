@@ -4,8 +4,9 @@ import { playTone, setMuted } from "./audio";
 import { armWin, resetClock } from "./finale-clock";
 import { haptic } from "./haptics";
 import { PUZZLES } from "./puzzles";
-import { normalizePiece, occupancyKey, pieceKey, pieceLimit, puzzleCap, sameKind, samePiece, type Cutout, type Piece, type Shape, type Tier, type TileColor, type TileKind, type Turn } from "./tiles";
+import { isTier, normalizePiece, occupancyKey, pieceKey, pieceLimit, puzzleCap, sameKind, samePiece, tierName, type Cutout, type Piece, type Shape, type Tier, type TileColor, type TileKind, type Turn } from "./tiles";
 import type { Facing } from "./space";
+import { cloudPayload, saveCloud } from "./cloud";
 import { isNativeApp, purchaseNative, restoreNative } from "./native";
 import { reportDiagnostic } from "./diagnostics";
 import { TEST_UNLOCK } from "./test-mode";
@@ -52,6 +53,8 @@ type Persisted = {
   mascot: string;
   mascotChosen: boolean;
   offerDay: string;
+  coachSeen: boolean;
+  savedAt: number;
 };
 
 type State = Persisted & {
@@ -89,7 +92,6 @@ type State = Persisted & {
   restorePlan: () => void;
   applyNativeTier: (tier: Tier) => void;
   signOut: () => void;
-  resetDevice: () => void;
   setTray: (patch: Partial<Pick<State, "trayShape" | "trayColor" | "trayCutout" | "trayRot" | "trayFacing">>) => void;
   setHeld: (held: TileKind | null) => void;
   rotateTray: () => void;
@@ -110,6 +112,8 @@ type State = Persisted & {
   deleteBuild: (id: string) => void;
   clearNotice: () => void;
   chooseMascot: (id: string) => void;
+  markCoach: () => void;
+  applyCloud: (raw: string) => void;
 };
 
 function blank(): Persisted {
@@ -128,16 +132,25 @@ function blank(): Persisted {
     mascot: "cub",
     mascotChosen: false,
     offerDay: "",
+    coachSeen: false,
+    savedAt: 0,
   };
 }
 
-function persist(state: Persisted) {
+function writeLocal(state: Persisted) {
   setMuted(!state.sound);
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     /* private mode */
   }
+}
+
+function persist(state: Persisted) {
+  const stamped = { ...state, savedAt: Date.now() };
+  writeLocal(stamped);
+  useSnap.setState({ savedAt: stamped.savedAt });
+  if (isNativeApp()) void saveCloud(cloudPayload(stamped));
 }
 
 function pick(state: State): Persisted {
@@ -156,6 +169,34 @@ function pick(state: State): Persisted {
     mascot: state.mascot,
     mascotChosen: state.mascotChosen,
     offerDay: state.offerDay,
+    coachSeen: state.coachSeen,
+    savedAt: state.savedAt,
+  };
+}
+
+function revive(parsed: Partial<Persisted> | null): Persisted {
+  const base = blank();
+  if (!parsed) return base;
+  return {
+    ...base,
+    ...parsed,
+    name: typeof parsed.name === "string" ? parsed.name.slice(0, 16) : base.name,
+    tier: isTier(parsed.tier) ? parsed.tier : base.tier,
+    purchased: parsed.purchased == null ? null : isTier(parsed.purchased) ? parsed.purchased : null,
+    coachSeen: parsed.coachSeen === true,
+    savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
+    freeLimitHits: parsed.freeLimitHits ?? 0,
+    mascot: parsed.mascot || "cub",
+    mascotChosen: parsed.mascotChosen === true,
+    offerDay: parsed.offerDay ?? "",
+    completed: Array.isArray(parsed.completed) ? parsed.completed.filter((id) => typeof id === "number") : [],
+    badges: Array.isArray(parsed.badges) ? parsed.badges.filter((id) => typeof id === "string") : [],
+    saved: Array.isArray(parsed.saved)
+      ? parsed.saved.map((build) => ({
+          ...build,
+          pieces: (build.pieces ?? []).map((piece) => normalizePiece(piece)),
+        }))
+      : [],
   };
 }
 
@@ -196,21 +237,7 @@ export const useSnap = create<State>((set, get) => ({
     let data = blank();
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Persisted;
-        data = {
-          ...blank(),
-          ...parsed,
-          freeLimitHits: parsed.freeLimitHits ?? 0,
-          mascot: parsed.mascot || "cub",
-          mascotChosen: parsed.mascotChosen === true,
-          offerDay: parsed.offerDay ?? "",
-          saved: (parsed.saved ?? []).map((build) => ({
-            ...build,
-            pieces: build.pieces.map((piece) => normalizePiece(piece)),
-          })),
-        };
-      }
+      if (raw) data = revive(JSON.parse(raw) as Partial<Persisted>);
     } catch {
       data = blank();
     }
@@ -241,10 +268,14 @@ export const useSnap = create<State>((set, get) => ({
   },
 
   choosePlan: (tier) => {
+    if (tier === "free" && isNativeApp()) {
+      set({ notice: "To change a paid plan, use Manage or cancel." });
+      return;
+    }
     const finish = (next: Tier) => {
-      const label = next === "yearly" ? "Unlimited Yearly" : next === "master" ? "Master Builder" : next === "builder" ? "Builder" : "Free";
-      set({ tier: next, purchased: next, view: "account", notice: `${label} is on for this device.` });
-      persist({ ...pick(get()), tier: next, purchased: next });
+      const purchased = next === "free" ? null : next;
+      set({ tier: next, purchased, view: "account", notice: `${tierName(next)} is on for this device.` });
+      persist({ ...pick(get()), tier: next, purchased });
       playTone("win");
     };
     if (tier !== "free" && isNativeApp()) {
@@ -253,6 +284,10 @@ export const useSnap = create<State>((set, get) => ({
         .catch((error: unknown) => {
           const message = error instanceof Error ? error.message : String(error ?? "");
           if (message.toLowerCase().includes("cancel")) return;
+          if (message.toLowerCase().includes("pending")) {
+            set({ notice: "Waiting for approval in the App Store." });
+            return;
+          }
           reportDiagnostic({ kind: "purchase", message, screen: "paywall" });
           set({ notice: "The App Store did not finish that purchase." });
         });
@@ -299,11 +334,33 @@ export const useSnap = create<State>((set, get) => ({
     persist({ ...pick(get()), name: "", onboarded: false });
   },
 
-  resetDevice: () => {
-    const fresh = blank();
-    resetClock();
-    set({ ...fresh, ready: true, view: "onboarding", placed: [], puzzleId: null, win: null });
-    persist(fresh);
+  markCoach: () => {
+    if (get().coachSeen) return;
+    set({ coachSeen: true });
+    persist({ ...pick(get()), coachSeen: true });
+  },
+
+  applyCloud: (raw) => {
+    let incoming: Persisted;
+    try {
+      incoming = revive(JSON.parse(raw) as Partial<Persisted>);
+    } catch {
+      return;
+    }
+    const current = get();
+    if (!incoming.savedAt || incoming.savedAt <= current.savedAt) return;
+    const native = isNativeApp();
+    const next: Persisted = {
+      ...incoming,
+      tier: native ? current.tier : incoming.tier,
+      purchased: native ? current.purchased : incoming.purchased,
+      coachSeen: incoming.coachSeen || current.coachSeen,
+    };
+    writeLocal(next);
+    set({
+      ...next,
+      view: current.view === "onboarding" && next.onboarded ? "home" : current.view,
+    });
   },
 
   setTray: (patch) => set(patch),

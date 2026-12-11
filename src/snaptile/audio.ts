@@ -5,6 +5,16 @@ export function setMuted(next: boolean) {
   muted = next;
 }
 
+export function suspendAudio() {
+  stopVoice();
+  if (ctx && ctx.state === "running") void ctx.suspend();
+}
+
+export function resumeAudio() {
+  if (muted || !ctx) return;
+  if (ctx.state === "suspended") void ctx.resume();
+}
+
 function audio(): AudioContext | null {
   if (muted || typeof window === "undefined") return null;
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

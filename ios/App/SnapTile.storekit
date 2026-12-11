@@ -1,7 +1,19 @@
 {
   "identifier": "Buildlings",
   "nonRenewingSubscriptions": [],
-  "products": [],
+  "products": [
+    {
+      "displayPrice": "59.99",
+      "familyShareable": true,
+      "internalID": "5",
+      "localizations": [
+        { "description": "150 tiles and all 100 puzzles. One payment.", "displayName": "Unlock All", "locale": "en_US" }
+      ],
+      "productID": "com.buildlings.lifetime",
+      "referenceName": "Unlock All",
+      "type": "NonConsumable"
+    }
+  ],
   "settings": { "_failTransactionsEnabled": false, "_storeKitErrors": [] },
   "subscriptionGroups": [
     {
@@ -13,7 +25,7 @@
           "adHocOffers": [],
           "codeOffers": [],
           "displayPrice": "7.99",
-          "familyShareable": false,
+          "familyShareable": true,
           "groupNumber": 1,
           "internalID": "1",
           "introductoryOffer": null,
@@ -30,7 +42,7 @@
           "adHocOffers": [],
           "codeOffers": [],
           "displayPrice": "10.99",
-          "familyShareable": false,
+          "familyShareable": true,
           "groupNumber": 2,
           "internalID": "2",
           "introductoryOffer": null,
@@ -47,7 +59,7 @@
           "adHocOffers": [],
           "codeOffers": [],
           "displayPrice": "49.99",
-          "familyShareable": false,
+          "familyShareable": true,
           "groupNumber": 3,
           "internalID": "4",
           "introductoryOffer": null,

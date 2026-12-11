@@ -79,7 +79,7 @@ export function buildBadges(pieces: Piece[], tier: Tier): string[] {
     const height = Math.max(...pieces.map((p) => topY(p))) - Math.min(...pieces.map((p) => topY(p)));
     if (height >= 6) ids.push("giraffe");
   }
-  const need = tier === "master" || tier === "yearly" ? 24 : pieceLimit(tier);
+  const need = tier === "master" || tier === "yearly" || tier === "lifetime" ? 24 : pieceLimit(tier);
   if (pieces.length >= need) ids.push("cat");
   return ids;
 }
